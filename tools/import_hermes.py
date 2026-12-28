@@ -182,7 +182,7 @@ def main():
             if old:
                 # Everything in it came from here, and Hermes has more by now.
                 rows = messages() if a.again and old[1] == old[2] and old[3] == 'idle' else []
-                if not rows or max(m['timestamp'] for m in rows) <= old[0]:
+                if not rows or max((m['timestamp'] for m, _ in entries(rows)), default=0) <= old[0]:
                     count['known'] += 1
                     continue
             made = list(entries(rows or messages()))
@@ -198,7 +198,7 @@ def main():
             if old:
                 new.execute('DELETE FROM said WHERE rowid IN (SELECT id FROM items WHERE session_id = ?)', [s['id']])
                 new.execute('DELETE FROM items WHERE session_id = ?', [s['id']])
-                new.execute('UPDATE sessions SET title = ?, updated = ? WHERE id = ?', [title, max(m['timestamp'] for m in rows), s['id']])
+                new.execute('UPDATE sessions SET title = ?, updated = ? WHERE id = ?', [title, max(m['timestamp'] for m, _ in made), s['id']])
             else:
                 parent = s['parent_session_id'] if kind == 'agent' else None
                 if parent and not new.execute('SELECT 1 FROM sessions WHERE id = ?', [parent]).fetchone():
