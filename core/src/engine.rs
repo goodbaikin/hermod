@@ -331,7 +331,11 @@ impl Engine {
     async fn context(&self, name: &str) -> Result<u64> {
         if let Some(n) = self.contexts.lock().unwrap().get(name) { return Ok(*n) }
         let (provider, model) = self.config.provider(name)?;
-        let n = match provider { Provider::Openai { context: Some(n), .. } => *n, _ => provider::context(&self.http, provider, model).await.unwrap_or(CONTEXT) };
+        let n = match provider {
+            Provider::Openai { context: Some(n), .. } => *n,
+            // A local server tells it only while the model is loaded, so a guess is not kept.
+            _ => match provider::context(&self.http, provider, model).await { Some(n) => n, None => return Ok(CONTEXT) },
+        };
         self.contexts.lock().unwrap().insert(name.into(), n);
         Ok(n)
     }

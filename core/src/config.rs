@@ -64,6 +64,9 @@ pub enum Provider {
         pictures: bool,
         /// How many tokens its models can read, if the provider does not tell.
         context: Option<u64>,
+        /// Models to offer though the provider does not name them, such as those a local server has not loaded.
+        #[serde(default)]
+        models: Vec<String>,
     },
     /// A Claude subscription, through the official `claude`, signed in where the core runs.
     ClaudeCode {

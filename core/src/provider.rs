@@ -70,16 +70,20 @@ fn image(p: &Picture) -> Value { json!({"type": "image_url", "image_url": {"url"
 
 /// The models of a provider: their names, and how much they read if that is known.
 pub async fn models(http: &reqwest::Client, provider: &Provider) -> anyhow::Result<Vec<Value>> {
-    let (base_url, key) = match provider {
-        Provider::Openai { base_url, key, .. } => (base_url, key),
+    let (base_url, key, named) = match provider {
+        Provider::Openai { base_url, key, models, .. } => (base_url, key, models),
         // It has no list, but names that always mean the latest.
         Provider::ClaudeCode { .. } => return Ok(["opus[1m]", "opus", "sonnet[1m]", "sonnet", "haiku"].iter().map(|m| json!({"id": m, "context": claude::context(m)})).collect()),
         Provider::Codex(c) => return codex::models(http, c).await,
     };
     let mut request = http.get(format!("{}/models", base_url.trim_end_matches('/'))).timeout(Duration::from_secs(20));
     if let Some(k) = key { request = request.bearer_auth(k) }
-    let all: Value = request.send().await?.error_for_status()?.json().await?;
-    Ok(all["data"].as_array().into_iter().flatten().map(|m| json!({"id": m["id"], "context": m["context_length"].as_u64().or(m["max_model_len"].as_u64()).or(m["meta"]["n_ctx"].as_u64())})).collect())
+    let all = async { request.send().await?.error_for_status()?.json::<Value>().await }.await;
+    // Those named in the settings can be chosen even while the server is off.
+    let all = match all { Err(_) if !named.is_empty() => Value::Null, all => all? };
+    let mut found: Vec<Value> = all["data"].as_array().into_iter().flatten().map(|m| json!({"id": m["id"], "context": m["context_length"].as_u64().or(m["max_model_len"].as_u64()).or(m["meta"]["n_ctx"].as_u64())})).collect();
+    for m in named { if found.iter().all(|f| f["id"] != **m) { found.push(json!({"id": m, "context": null})) } }
+    Ok(found)
 }
 
 /// How much of a plan is used up, as its last reply said.
@@ -189,7 +193,7 @@ mod tests {
 
     #[test]
     fn the_last_pictures_follow_the_results_and_leave_in_groups() {
-        let provider = |pictures| Provider::Openai { base_url: String::new(), key: None, pictures, context: None };
+        let provider = |pictures| Provider::Openai { base_url: String::new(), key: None, pictures, context: None, models: vec![] };
         let mut items = vec![];
         for n in 0..12 {
             let sent = pictures(&provider(true), &items);
@@ -205,5 +209,13 @@ mod tests {
         assert_eq!(m.iter().map(|m| m["role"].as_str().unwrap()).collect::<Vec<_>>(), ["system", "assistant", "tool", "assistant", "tool", "user"]);
         assert_eq!(m[2]["content"], "seen\n[its picture is left out here]");
         assert_eq!(m[5]["content"][1]["image_url"]["url"], "data:image/png;base64,AAAA");
+    }
+
+    #[tokio::test]
+    async fn named_models_can_be_chosen_while_their_server_is_off() {
+        let off = |models| Provider::Openai { base_url: "http://127.0.0.1:9/v1".into(), key: None, pictures: true, context: None, models };
+        let http = reqwest::Client::new();
+        assert_eq!(models(&http, &off(vec!["a".into()])).await.unwrap(), [json!({"id": "a", "context": null})]);
+        assert!(models(&http, &off(vec![])).await.is_err());
     }
 }
