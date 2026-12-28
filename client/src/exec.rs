@@ -13,10 +13,11 @@ fn shell(command: &str) -> Command {
 }
 
 /// From a file: given as an argument, a command cannot be long, and PowerShell reports its errors as XML.
+/// It holds a table back to find its widths, with all that comes after. `exit` would drop that, so only the code is set.
 #[cfg(windows)]
 fn shell(script: &Path) -> Command {
     let mut c = Command::new("powershell");
-    let run = format!("[Console]::OutputEncoding = $OutputEncoding = [Text.Encoding]::UTF8; $ProgressPreference = 'SilentlyContinue'; . '{}'; if ($null -ne $LASTEXITCODE) {{ exit $LASTEXITCODE }}", script.display().to_string().replace('\'', "''"));
+    let run = format!("[Console]::OutputEncoding = $OutputEncoding = [Text.Encoding]::UTF8; $ProgressPreference = 'SilentlyContinue'; . '{}'; if ($null -ne $LASTEXITCODE) {{ $Host.SetShouldExit($LASTEXITCODE) }}", script.display().to_string().replace('\'', "''"));
     c.args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &run]);
     quiet(&mut c);
     c
@@ -142,6 +143,11 @@ mod tests {
         assert!(std::fs::read_to_string(&out).unwrap().trim_end().ends_with("ok"));
         assert_eq!(go("echo 設定; cmd /c exit 5", Duration::from_secs(30)).await.exit_code, 5);
         assert_eq!(std::fs::read_to_string(&out).unwrap().trim_end(), "設定");
+        for (last, code) in [("cmd /c exit 7", 7), ("$x = whoami", 0), ("exit 5", 5)] {
+            let end = if last.starts_with("exit") { format!("'end'\n{last}") } else { format!("{last}\n'end'") };
+            assert_eq!(go(&format!("[pscustomobject]@{{A=1;B=2}} | Select-Object A,B\n{end}"), Duration::from_secs(30)).await.exit_code, code);
+            assert!(std::fs::read_to_string(&out).unwrap().trim_end().ends_with("end"), "{last}");
+        }
         go("Write-Error 失敗; Get-Item C:/none/x; Write-Warning 注意; cmd /c 'echo 外 1>&2'; Write-Progress x; echo end", Duration::from_secs(30)).await;
         let text = std::fs::read_to_string(&out).unwrap();
         println!("{text}");
