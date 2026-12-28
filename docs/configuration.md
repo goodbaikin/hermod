@@ -58,7 +58,7 @@ memory:                         # the long memory, a Hindsight server
 digest:                         # puts what was learned in chats into the long memory
   model: openrouter/deepseek/deepseek-v4.1-flash-1214
   idle_hours: 2                 # after the last message
-  daily_budget_usd: 0.5         # as far as the provider tells its prices, which OpenRouter does
+  daily_budget_usd: 0.5         # as far as the provider tells its prices, which OpenRouter does; a Claude plan counts at API prices
 
 search:
   use: [xng, lightpanda]        # asked in this order until one has results

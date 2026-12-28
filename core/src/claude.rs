@@ -204,7 +204,7 @@ pub async fn reply(http: &reqwest::Client, c: Claude<'_>, model: &str, effort: O
     drop(stdin);
 
     let (mut content, mut head, mut usage, mut stop) = (vec![], Value::Null, Value::Null, String::new());
-    let (mut problem, mut kind, mut resets) = (String::new(), String::new(), None);
+    let (mut problem, mut kind, mut resets, mut cost) = (String::new(), String::new(), None, Value::Null);
     while let Some(v) = next(&mut lines).await? {
         match v["type"].as_str() {
             Some("stream_event") => {
@@ -233,6 +233,7 @@ pub async fn reply(http: &reqwest::Client, c: Claude<'_>, model: &str, effort: O
                 kind = v["error"].as_str().unwrap_or_default().into();
             }
             Some("rate_limit_event") if v["rate_limit_info"]["status"] == "rejected" => resets = v["rate_limit_info"]["resetsAt"].as_i64(),
+            Some("result") => cost = v["total_cost_usd"].clone(), // at the prices of the API, also on a plan
             _ => {}
         }
     }
@@ -264,7 +265,7 @@ pub async fn reply(http: &reqwest::Client, c: Claude<'_>, model: &str, effort: O
     // Its size is not kept: `claude` would judge the length of the chat by it, even after a summary.
     if let Some(h) = head.as_object_mut() { h.remove("usage"); }
     head["content"] = json!(content);
-    Ok(Item::Assistant { text, reasoning, calls, usage: json!({"prompt_tokens": total, "completion_tokens": n("output_tokens"), "prompt_tokens_details": {"cached_tokens": read}}), native: json!({"from": "claude", "message": head}) })
+    Ok(Item::Assistant { text, reasoning, calls, usage: json!({"prompt_tokens": total, "completion_tokens": n("output_tokens"), "prompt_tokens_details": {"cached_tokens": read}, "cost": cost}), native: json!({"from": "claude", "message": head}) })
 }
 
 #[cfg(test)]

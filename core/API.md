@@ -146,7 +146,7 @@ before had not ended. Each run is a chat; its `state` events tell when it starts
 |---|---|
 | `GET /api/models` | `[{provider, models: [{id, context}], problem?}]`. A chat's `model` is `provider/id`. Asked of the providers each time, so keep it for a while |
 | `GET /api/limits` | How far plans are used up, as their last replies said: `[{provider, at, windows: [{minutes, used, resets}]}]`, with `used` from 0 to 1. Empty after a start of the core until something was asked |
-| `GET /api/usage?days=30` | What replies took, by day, chat and model: `[{day, session_id, profile_id, kind, model, title, replies, prompt_tokens, cached_tokens, completion_tokens, cost}]`. `prompt_tokens` include the cached ones. `cost` is 0 for plans |
+| `GET /api/usage?days=30` | What replies took, by day, chat and model: `[{day, session_id, profile_id, kind, model, title, replies, prompt_tokens, cached_tokens, completion_tokens, cost}]`. `prompt_tokens` include the cached ones. `cost` is in US dollars. For a Claude plan it is what the API would have charged, for a ChatGPT plan 0 |
 
 ## Nodes
 

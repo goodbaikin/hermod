@@ -44,6 +44,9 @@ def test(s, work):
     used = [(r['usage']['prompt_tokens'], r['usage']['prompt_tokens_details']['cached_tokens']) for r in replies(got)]
     assert 'akatsuki' in got[-1]['item']['text'] and used[-1][1] > used[-1][0] * .7, used
     print(f'the past is read from the cache: {used[-1][1]} of {used[-1][0]} tokens in the last request')
+    costs = [r['usage']['cost'] for r in replies(got)]
+    assert all(c > 0 for c in costs) and any(r['cost'] >= sum(costs) * .999 for r in s.api('GET', '/api/usage?days=1') if r['session_id'] == id), costs
+    print(f'what it would cost through the API: ${sum(costs):.4f}')
 
     id, _ = chat('Run `sleep 4; echo finished` with the terminal and answer with its output.')
     time.sleep(4)
