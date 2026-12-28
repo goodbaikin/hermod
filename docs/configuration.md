@@ -78,7 +78,9 @@ A model is written `provider/model`: what comes after the first slash goes to th
   read your login. Models are named like `claude/claude-haiku-5-5`, or `claude/haiku`
   for the latest; `claude/claude-opus-5-6[1m]` has the window of a million tokens. Hermod
   is not made or endorsed by Anthropic. Its request passes through a relay on your own machine, which lets one request
-  through and moves a cache marker; the sign-in is Claude Code's own. Use only your own plan, for yourself, and read
+  through and moves a cache marker; the sign-in is Claude Code's own. The token of that sign-in
+  passes through the relay, which does not store it. Anthropic forbids developers to intermediate such tokens, so **this
+  may be against its terms**, and Anthropic may act on it without notice. Use only your own plan, for yourself, and read
   Anthropic's [terms](https://code.claude.com/docs/en/legal-and-compliance) first: they decide whether this is all right
   for you, and may change. With an API key, use OpenRouter or another provider instead. Run `core/tests/claude.py` after updating Claude Code.
 - **ChatGPT plan.** Run `hermod-core login codex` and enter the code it shows on the page it names. The login is

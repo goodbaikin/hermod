@@ -96,8 +96,9 @@ tools and keeps the history. Three things were needed:
 
 Hermod does not read the login. Anthropic's [terms](https://code.claude.com/docs/en/legal-and-compliance), read on
 2026-12-28, let people sign in to the unmodified program with their own plan, and forbid developers to route requests through
-plans on behalf of their users. A relay that runs only on the user's own machine is not mentioned, so the documentation
-asks users to read the terms and decide.
+plans on behalf of their users, or to collect, store or intermediate their credentials or session tokens. The relay stores
+nothing and runs only on the user's own machine, but the token of the login does pass through it, so it may well fall under
+that. The plan is to do without the relay. Until then the documentation says so, and users have to decide.
 
 **Codex** uses an API that is not public and may change. Hermod has a login of its own and says that it is `hermod`. So
 far it was tested against a fake server only.
