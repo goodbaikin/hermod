@@ -60,13 +60,17 @@ a language server that it starts comes on top.
 
 ## Quick start
 
-You need [Rust](https://rustup.rs) to build it, and a key for a model, here from OpenRouter.
+You need a key for a model, here from OpenRouter, and the two programs. For Linux on x86-64, with glibc 2.35 or newer
+(Ubuntu 22.04, Debian 12):
 
 ```sh
-git clone https://github.com/goodbaikin/hermod && cd hermod
-cargo build --release
-sudo install target/release/hermod-core target/release/hermod-client /usr/local/bin/
+curl -L https://github.com/goodbaikin/hermod/releases/latest/download/hermod-x86_64-linux.tar.gz | tar xz
+sudo install hermod-x86_64-linux/hermod-core hermod-x86_64-linux/hermod-client /usr/local/bin/
 ```
+
+For a Windows machine there is the client, in `hermod-client-x86_64-windows.zip` of the
+[latest release](https://github.com/goodbaikin/hermod/releases/latest); [Running](docs/running.md#windows) says how to
+install it. To build it all yourself, get [Rust](https://rustup.rs) and run `cargo build --release`.
 
 **1. Say which model to use.** Write `~/.hermod/hermod.yaml`:
 

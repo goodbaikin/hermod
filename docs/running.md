@@ -50,7 +50,9 @@ To add a node, run `hermod-client join` there and `hermod-core trust node NAME F
 
 ### Windows
 
-Build the client on Linux with [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) on the `PATH`:
+Unpack `hermod-client-x86_64-windows.zip` from the [latest release](https://github.com/goodbaikin/hermod/releases/latest).
+The program is not signed, so Windows may warn about it. To build it yourself, do it on Linux with
+[llvm-mingw](https://github.com/mstorsjo/llvm-mingw) on the `PATH`:
 
 ```sh
 rustup target add x86_64-pc-windows-gnullvm
@@ -58,8 +60,8 @@ CC_x86_64_pc_windows_gnullvm=x86_64-w64-mingw32-clang CXX_x86_64_pc_windows_gnul
   AR_x86_64_pc_windows_gnullvm=llvm-ar cargo build --release -p hermod-client --target x86_64-pc-windows-gnullvm
 ```
 
-Put `hermod-client.exe` and [`install.ps1`](../client/windows/install.ps1) into one folder and run this in an
-administrator's PowerShell:
+and put `hermod-client.exe` and [`install.ps1`](../client/windows/install.ps1) into one folder. In that folder, run this in
+an administrator's PowerShell:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File install.ps1 -Core CORE_HOST:8643 -Fingerprint CORE_FINGERPRINT
@@ -71,7 +73,7 @@ its menu opens the log, restarts and quits. With `-Admin` it runs as administrat
 ### Your browser
 
 To let Hermod use the browser you are signed in with, open `chrome://extensions`, turn on developer mode and load
-`client/extension`. The Hermod button shares the tab in front, and takes it back. Hermod sees only shared tabs and those
+`client/extension`, or the folder `extension` of a release. The Hermod button shares the tab in front, and takes it back. Hermod sees only shared tabs and those
 it opens itself. The extension talks only to the client on the same machine.
 
 For pages without a login a node starts a browser of its own, with an empty profile and no window: Chromium, Chrome or
