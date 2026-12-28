@@ -49,7 +49,8 @@ pub async fn run(e: &Exec, out: &Path, limit: Duration, mut stop: watch::Receive
         shell(&script)
         }
     };
-    let mut child = command.current_dir(&cwd).env("PYTHONIOENCODING", "utf-8")
+    // Some programs, pwsh for one, colour their output even when it goes to a file.
+    let mut child = command.current_dir(&cwd).env("PYTHONIOENCODING", "utf-8").env("NO_COLOR", "1")
         .stdin(Stdio::null()).stdout(file.try_clone()?).stderr(file).spawn().with_context(|| format!("cannot start a shell in {}", cwd.display()))?;
     let status = tokio::select! {
         s = child.wait() => return Ok(Done { exit_code: code(s?), ..Default::default() }),

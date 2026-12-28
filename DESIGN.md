@@ -48,6 +48,8 @@ What the client does differently from the one it replaces:
 - A changed file keeps its encoding (UTF-8, UTF-16, Shift_JIS), its BOM and its line ends.
 - Patches are matched line by line. Small differences in spaces and quotes are forgiven, but lines that are not to change
   stay as they are in the file. If one part does not fit, nothing is changed and the most similar place is shown.
+- Lines that are in a file more than once are taken in the order of the patch, as its parts follow the file. Where that
+  does not settle it, the patch is refused.
 - After an edit, only problems which that edit brought are reported. If a language server is not ready within 20 seconds,
   the edit is answered first and its problems come with the next one.
 - Language servers can run code of the project, so there are no checks on a node without `terminal`.

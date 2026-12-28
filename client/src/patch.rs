@@ -104,8 +104,13 @@ fn places(file: &[String], want: &[&str]) -> (Vec<usize>, bool) {
     (all(&|a, b| alike(a, b) >= 0.8), false)
 }
 
-fn apply(path: &str, file: &mut Vec<String>, h: &Hunk, from: usize) -> Result<usize> {
-    let want: Vec<&str> = h.lines.iter().filter(|(c, _)| *c != '+').map(|(_, l)| &**l).collect();
+/// The lines a hunk expects in the file.
+fn wanted(h: &Hunk) -> Vec<&str> { h.lines.iter().filter(|(c, _)| *c != '+').map(|(_, l)| &**l).collect() }
+
+/// Apply the first of `hunks`, the ones still to do. `from` is where the one before it ended.
+fn apply(path: &str, file: &mut Vec<String>, hunks: &[Hunk], from: usize) -> Result<usize> {
+    let h = &hunks[0];
+    let want = wanted(h);
     let hints: Vec<usize> = h.hint.as_ref().map(|t| (0..file.len()).filter(|i| plain(&file[*i]).contains(&plain(t))).collect()).unwrap_or_default();
     if want.is_empty() {
         // Only new lines: after the hint, else at the end.
@@ -122,13 +127,15 @@ fn apply(path: &str, file: &mut Vec<String>, h: &Hunk, from: usize) -> Result<us
     let (mut found, exact) = places(file, &want);
     if found.len() > 1 {
         if let [first, ..] = hints[..] { found.retain(|p| *p >= first); found.truncate(1) }
-        // Hunks come in the order of the file.
-        else if from > 0 { let later: Vec<usize> = found.iter().copied().filter(|p| *p >= from).collect(); if later.len() == 1 { found = later } }
+        // Hunks come in the order of the file, so the next such place is meant. Among places that are only similar, that would be a guess.
+        else if from > 0 { let later: Vec<usize> = found.iter().copied().filter(|p| *p >= from).collect(); if later.len() == 1 || exact && !later.is_empty() { found = vec![later[0]] } }
+        // As many hunks as places: one for each.
+        else if exact && found.len() == hunks.iter().filter(|o| o.hint.is_none() && wanted(o) == want).count() { found.truncate(1) }
     }
     let at = match found[..] {
         [one] => one,
         [] => bail!("{path}: these lines are not in the file:\n{}\n{}", want.join("\n"), nearest(file, &want)),
-        _ => bail!("{path}: these lines are there {} times (at {}); give more lines around them:\n{}", found.len(),
+        _ => bail!("{path}: these lines are there {} times (at {}); give more lines around them, or a line above them after @@:\n{}", found.len(),
             found.iter().take(5).map(|p| (p + 1).to_string()).collect::<Vec<_>>().join(", "), want.join("\n")),
     };
     let old = &file[at..at + want.len()];
@@ -199,7 +206,7 @@ pub fn run(patch: &str, base: &Path) -> Result<(Vec<String>, String, Vec<Edit>)>
                     let (text, _) = load(&mut files, base, name)?.as_mut().with_context(|| format!("{name} does not exist"))?;
                     let mut lines: Vec<String> = text.split('\n').map(String::from).collect();
                     let mut from = 0;
-                    for h in hunks { from = apply(name, &mut lines, h, from)? }
+                    for n in 0..hunks.len() { from = apply(name, &mut lines, &hunks[n..], from)? }
                     *text = lines.join("\n");
                 }
             }
@@ -263,6 +270,19 @@ mod tests {
         assert!(r.unwrap_err().to_string().contains("2 times (at 2, 5)"));
         assert_eq!(after, file);
         for hint in ["@@ fn b()", "@@ fn b() @@"] { assert_eq!(with(file, &format!("{hint}\n-    go();\n+    stop();")).1, "fn a() {\n    go();\n}\nfn b() {\n    stop();\n}\n") }
+    }
+
+    #[test]
+    fn repeated_places_are_taken_in_the_order_of_the_file() {
+        let file = "a\n}\nb\n}\nc\n}\n";
+        assert_eq!(with(file, "@@\n-b\n+B\n@@\n }\n+x").1, "a\n}\nB\n}\nx\nc\n}\n"); // the next one after the hunk before
+        assert_eq!(with(file, "@@\n b\n@@\n-}\n+)").1, "a\n}\nb\n)\nc\n}\n"); // a hunk that only says where
+        assert_eq!(with("go\na\ngo\n", "@@\n-go\n+1\n@@\n-go\n+2").1, "1\na\n2\n"); // one hunk for each
+        for unclear in ["@@\n-}\n+)", "@@\n-}\n+)\n@@\n-}\n+)", "@@\n-b\n+B\n@@\n-  }\n+)"] {
+            let before = if unclear.contains("  }") { "b\n}\n}\n" } else { file };
+            let (r, after) = with(before, unclear);
+            assert!(r.is_err() && after == before, "{unclear}");
+        }
     }
 
     #[test]
