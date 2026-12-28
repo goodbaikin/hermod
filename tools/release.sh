@@ -31,6 +31,9 @@ cp -r "$work"/target/release/hermod-{core,client} LICENSE client/extension "$wor
 cp -r "$work/target/$windows/release/hermod-client.exe" client/windows/install.ps1 LICENSE client/extension "$work/$win"
 python3 tools/licenses.py x86_64-unknown-linux-gnu hermod-core hermod-client >"$work/$linux/THIRD-PARTY.txt"
 python3 tools/licenses.py $windows hermod-client >"$work/$win/THIRD-PARTY.txt"
+cp "$rust/share/doc/rust/COPYRIGHT-library.html" "$work/$linux/RUST-LIBRARY.html"
+cp "$rust/share/doc/rust/COPYRIGHT-library.html" "$work/$win/RUST-LIBRARY.html"
+cp "$(dirname "$(command -v x86_64-w64-mingw32-clang)")/../LICENSE.TXT" "$work/$win/LLVM-MINGW.txt"
 tar -C "$work" --owner=0 --group=0 -czf "$out/$linux.tar.gz" $linux
 rm -f "$out/$win.zip"
 (cd "$work" && python3 -m zipfile -c "$out/$win.zip" $win)

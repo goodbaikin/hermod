@@ -28,7 +28,7 @@ Hermod  [nas] reads the log: the disk was full
 |---|---|
 | **15 MB** | of memory for the core when idle. 21 MB with a thousand chats in its database |
 | **10 MB** | for the client on each machine |
-| **2 files** | of 23 and 17 MB. No Python, no Node, no Docker, no database server |
+| **2 files** | of 17 and 13 MB. No Python, no Node, no Docker, no database server |
 | **0.1 s** | until it is up |
 | **9,000 lines** | of Rust. You can read all of it |
 
