@@ -1,0 +1,13 @@
+[workspace]
+members = ["core", "client"]
+resolver = "3"
+
+[workspace.package]
+license = "MIT"
+repository = "https://github.com/goodbaikin/hermod"
+
+[workspace.lints.clippy]
+large_enum_variant = "allow"
+result_large_err = "allow"
+too_many_arguments = "allow"
+type_complexity = "allow"

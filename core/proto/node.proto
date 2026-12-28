@@ -1,0 +1,205 @@
+syntax = "proto3";
+package hermod.node.v1;
+
+// Served by the client on every machine (a node), called by the core, over a connection the client opened.
+//
+// The client owns every call: losing the connection or the core never stops one, and a call_id is never
+// run twice. After a reconnect the core sends the same Run again and gets the rest of the same call.
+service Node {
+  // Starts call_id, or attaches to it if the client already knows it.
+  rpc Run(RunRequest) returns (stream RunEvent);
+  rpc Cancel(CallId) returns (Empty);
+  // The core has stored the result, so the client may delete it.
+  rpc Release(CallId) returns (Empty);
+  // An interactive terminal. The first input attaches to the terminal with that id, or starts it. It goes on
+  // when nobody is attached, and shows its recent output to whoever attaches next.
+  rpc Terminal(stream TerminalInput) returns (stream TerminalOutput);
+  // What was said into the microphone, and what the machine played, one utterance at a time. The first input
+  // attaches to the recording with that id, or starts it in place of any other. An utterance stays with the client
+  // until it is confirmed. A recording nobody is attached to ends after a minute.
+  rpc Record(stream RecordInput) returns (stream Heard);
+  rpc About(Empty) returns (Machine);
+}
+
+message Empty {}
+message CallId { string call_id = 1; }
+
+// Relative paths and ~ start at the user's home folder.
+message RunRequest {
+  string call_id = 1;
+  uint64 offset = 2;      // output bytes the core already has
+  uint32 timeout_ms = 3;  // counted by the client from the start of the call; 0: no limit
+  oneof op {
+    Exec exec = 4;
+    ReadFile read_file = 5;
+    WriteFile write_file = 6;
+    Patch patch = 7;
+    Search search = 8;
+    Browser browser = 9;
+    Desktop desktop = 10;
+  }
+}
+// bash, PowerShell on Windows; or, with python set, that Python program.
+message Exec { string command = 1; string cwd = 2; bool python = 3; }
+message ReadFile { string path = 1; uint32 first_line = 2; uint32 lines = 3; }
+message WriteFile { string path = 1; string text = 2; }
+message Patch { string patch = 1; string base_dir = 2; }
+// Something done in a tab the user shared from the browser of this machine, or in one opened here.
+message Browser {
+  int64 tab = 1;             // not for tabs and open
+  bool accept = 2;           // answer yes to what the page asks meanwhile, not no
+  oneof action {
+    Empty tabs = 3;
+    string open = 4;         // URL
+    string goto = 5;         // URL
+    uint32 read = 6;         // from this character of the page on
+    int64 click = 7;         // number of an element, as the page shows it
+    Type type = 8;
+    string key = 9;          // such as Enter or Control+a
+    string script = 10;
+    Empty close = 11;
+    Empty picture = 12;
+  }
+  bool own = 13;             // for open: in a browser of our own, without the user's logins and out of sight
+}
+// Something done with the windows of this machine, through cua-driver.
+message Desktop {
+  int64 window = 1;          // not for windows
+  string element = 2;        // "3:12": number 12 as shown the third time; refused once the window was shown again
+  optional int32 x = 3;      // or a place in the picture of the window
+  optional int32 y = 4;
+  bool background = 5;       // without bringing the window to the front; not every program takes that
+  oneof action {
+    Empty windows = 6;
+    Empty look = 7;
+    Click click = 8;
+    string type = 9;
+    string key = 10;
+    Scroll scroll = 11;
+  }
+}
+message Click { string button = 1; uint32 count = 2; }
+message Scroll { string direction = 1; uint32 amount = 2; }
+message Type { int64 element = 1; string text = 2; bool submit = 3; }
+message Search {
+  string pattern = 1;    // regular expression, or a glob when names is set
+  string path = 2;
+  bool names = 3;        // find files by name
+  string glob = 4;       // only search files with such names
+  uint32 limit = 5;
+  uint32 context = 6;    // lines around each match
+}
+
+message RunEvent {
+  oneof event {
+    bytes output = 1;    // of Exec: stdout and stderr together
+    Done done = 2;
+  }
+}
+message Done {
+  Status status = 1;
+  int32 exit_code = 2;
+  string error = 3;
+  oneof result {
+    FileText file = 4;
+    Changed changed = 5;
+    Found found = 6;
+    Seen seen = 7;
+    Screen screen = 8;
+  }
+  repeated Picture pictures = 9;
+}
+enum Status {
+  OK = 0;
+  FAILED = 1;     // error says why
+  TIMEOUT = 2;
+  CANCELLED = 3;
+  LOST = 4;       // the client stopped while the call ran; whether it finished is unknown
+}
+message FileText { string text = 1; uint32 first_line = 2; uint32 total_lines = 3; string encoding = 4; }
+message Changed {
+  repeated string files = 1;      // "A path", "M path", "D path"
+  string diff = 2;
+  repeated Problem problems = 3;  // what language servers found that was not there before the edit
+  repeated string checked = 4;    // the servers that gave a verdict
+  repeated string unchecked = 5;  // why there is none, so that silence never passes for "no errors"
+}
+message Problem { string path = 1; uint32 line = 2; uint32 column = 3; bool warning = 4; string code = 5; string text = 6; }
+message Seen {
+  repeated Tab tabs = 1;     // all, for tabs; else those that opened meanwhile
+  Tab tab = 2;
+  string text = 3;           // the page, or what is new on it
+  bool changes = 4;          // text is only what is new
+  uint32 offset = 5;
+  uint32 length = 6;         // of the whole page
+  string value = 7;          // what the script returned
+  repeated string notes = 8;
+}
+message Screen {
+  repeated Window windows = 1;
+  Window window = 2;         // the one looked at
+  string text = 3;           // what is in it
+  repeated string notes = 4;
+}
+message Window { int64 id = 1; string title = 2; string app = 3; uint32 width = 4; uint32 height = 5; bool minimized = 6; }
+message Picture { string type = 1; bytes data = 2; }
+message Tab { int64 id = 1; string url = 2; string title = 3; }
+message Found {
+  repeated Line lines = 1;  // text is empty when names was set
+  uint64 total = 2;         // matches, however few are returned
+  uint32 files = 3;
+  bool incomplete = 4;      // ran out of time
+}
+message Machine {
+  string version = 1;
+  string os = 2;
+  repeated string allow = 3;
+  bool own_browser = 5;   // it can open pages without the user's browser
+  string notes = 4;       // what its owner wants models to know, such as programs only this machine has
+}
+
+message RecordInput {
+  oneof input {
+    Listen listen = 1;
+    uint64 have = 2;        // all utterances up to this number are safe elsewhere
+    Empty stop = 3;         // what was not confirmed yet still comes
+  }
+}
+message Listen { string id = 1; bool microphone = 2; bool output = 3; uint64 have = 4; }
+message Heard {
+  oneof heard {
+    Utterance utterance = 1;
+    Recording recording = 2;
+  }
+}
+// 16 kHz, one channel, 16 bits, little-endian.
+message Utterance {
+  uint64 number = 1;
+  bool output = 2;          // played by the machine, not said into the microphone
+  bytes audio = 3;
+  bytes played = 4;         // what the machine played meanwhile, if anything: an echo of it may be all that audio is
+}
+message Recording {
+  bool running = 1;
+  bool talking = 2;         // in the middle of an utterance: a played one if those are recorded
+  string problem = 3;       // such as a missing device; it goes on when that is back
+}
+
+message TerminalInput {
+  oneof input {
+    Attach attach = 1;
+    bytes keys = 2;
+    Size size = 3;
+    Empty close = 4;     // ends the terminal, not just the connection
+  }
+}
+message Attach { string id = 1; string cwd = 2; Size size = 3; }
+message Size { uint32 columns = 1; uint32 rows = 2; }
+message TerminalOutput {
+  oneof output {
+    bytes screen = 1;
+    int32 ended = 2;     // exit code
+  }
+}
+
+message Line { string path = 1; uint32 number = 2; string text = 3; }

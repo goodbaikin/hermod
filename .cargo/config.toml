@@ -1,0 +1,4 @@
+# Windows builds from Linux, with llvm-mingw on PATH. The program is one file that needs no other.
+[target.x86_64-pc-windows-gnullvm]
+linker = "x86_64-w64-mingw32-clang"
+rustflags = ["-C", "target-feature=+crt-static"]
