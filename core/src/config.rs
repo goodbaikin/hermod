@@ -23,8 +23,8 @@ pub struct Config {
     #[serde(default)]
     pub search: Search,
     /// The program that reads pages, with what comes before its own arguments.
-    #[serde(default = "lightpanda")]
-    pub lightpanda: Vec<String>,
+    #[serde(default = "blood_browser")]
+    pub blood_browser: Vec<String>,
     /// Where all this lies.
     #[serde(skip)]
     pub home: PathBuf,
@@ -33,8 +33,8 @@ pub struct Config {
     pub max_restarts: u32,
 }
 
-fn lightpanda() -> Vec<String> {
-    vec!["lightpanda".into()]
+fn blood_browser() -> Vec<String> {
+    vec!["blood-browser".into()]
 }
 
 fn claude() -> String {

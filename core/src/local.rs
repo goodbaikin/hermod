@@ -109,7 +109,7 @@ impl Engine {
         }
     }
 
-    /// For pages that Lightpanda cannot read: in a browser that a node has for itself.
+    /// For pages that Blood Browser cannot read: in a browser that a node has for itself.
     async fn read_in_browser(&self, s: &Session, call: &str, url: &str, offset: usize) -> Result<String> {
         let mut nodes = self.nodes.connected();
         nodes.sort_by_key(|n| *n != s.node); // this chat's first

@@ -61,11 +61,11 @@ digest:                         # puts what was learned in chats into the long m
   daily_budget_usd: 0.5         # as far as the provider tells its prices, which OpenRouter does; a Claude plan counts at API prices
 
 search:
-  use: [xng, lightpanda]        # asked in this order until one has results
-  xng_url: "http://127.0.0.1:8080"   # SearXNG or RustXNG, with the format json turned on
+  use: [xng, blood_browser]     # asked in this order until one has results
+  xng_url: "http://127.0.0.1:8080"   # SearXNG, with the format json turned on, or a server that answers like it
   xng_engines: [bing]           # only these engines of it. Its usual ones, if empty
 
-lightpanda: [lightpanda]        # the program that reads pages, with arguments that come before its own
+blood_browser: [blood-browser]  # the program that reads pages, with arguments that come before its own
 ```
 
 `~/.hermod/secrets.yaml`, mode 0600, holds the keys by name: `openrouter: sk-…`.
@@ -92,16 +92,17 @@ When a plan has reached its limit, the chat is paused and says when it can go on
 
 ### Reading the web
 
-`web_search` and `web_extract` use [Lightpanda](https://github.com/lightpanda-io/browser), a browser without a window
-that needs little memory. Put its program on the `PATH` of the core, or name it. It also runs in a container:
+`web_search` and `web_extract` use [Blood Browser](https://github.com/context-dot-dev/blood-browser), a browser without a
+window that needs little memory. Put its program on the `PATH` of the core, or name it. It is young and had no security
+audit, so keep it away from your files. A container does that:
 
 ```yaml
-lightpanda: [docker, run, --rm, lightpanda/browser:nightly, /bin/lightpanda]
+blood_browser: [docker, run, --rm, ghcr.io/context-dot-dev/blood-browser]
 ```
 
-`lightpanda` as a source of `search` reads the result pages of Yahoo! JAPAN and Bing. Where a page asks for a CAPTCHA,
+`blood_browser` as a source of `search` reads the result pages of Yahoo! JAPAN and Bing. Where a page asks for a CAPTCHA,
 Hermod does not try to get around it, and leaves that page alone for ten minutes. Mind the terms of the sites. A page
-that Lightpanda cannot read is opened with the own browser of a node, if one has it.
+that Blood Browser cannot read is opened with the own browser of a node, if one has it.
 
 ## A profile's files
 

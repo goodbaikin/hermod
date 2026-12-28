@@ -3,7 +3,7 @@
 ```text
 user interfaces ──(TLS, keys)── hermod-core ── models
                                   │   ├── SQLite, one file
-                                  │   └── Hindsight, search, Lightpanda
+                                  │   └── Hindsight, search, Blood Browser
                                   │
                                   └──(TLS, keys, gRPC)─┬─ hermod-client on this machine
                                                        └─ hermod-client on others

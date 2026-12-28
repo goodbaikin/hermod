@@ -149,7 +149,7 @@ def test(s, site):
     assert f'tab {tab}: Main page' in (got := do('tabs')) and f'tab {other}: ' in got
     do('close', tab=other)
     assert 'there is no tab' in do('read', tab=other)
-    chat = s.start_chat([[('web_extract', {'url': site + 'long', 'offset': 20000})]])  # Lightpanda is not there
+    chat = s.start_chat([[('web_extract', {'url': site + 'long', 'offset': 20000})]])  # there is no Blood Browser
     assert (got := results(s.wait(chat, 60))[0]).startswith('[read with a browser on box]') and 'line 0\n' not in got and 'line 3999' in got, got[:300]
     s.stop_node()
     time.sleep(1)  # its helpers end by themselves
@@ -163,7 +163,7 @@ if __name__ == '__main__':
     site = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Site)
     threading.Thread(target=site.serve_forever, daemon=True).start()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
-        s = Setup(Path(d))
+        s = Setup(Path(d), blood_browser=['not-there'])
         yaml = s.node_home / 'client.yaml'
         yaml.write_text(re.sub(r'browser_port: \d+', f'browser_port: {PORT}', yaml.read_text()) + f'own_browser: [{sys.argv[1]}, --no-sandbox]\n')
         extension = Path(d, 'extension')

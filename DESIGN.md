@@ -32,7 +32,7 @@ To keep it from growing, there are limits. When one comes near, the design is lo
 | When the core dies | Commands, chats and goals go on |
 | Results of schedules | Told through the API only |
 | Old chats | Taken over with `tools/import_hermes.py` |
-| Search | SearXNG or RustXNG first, Lightpanda second. Not the search built into Claude Code |
+| Search | SearXNG or a server like it first, Blood Browser second. Not the search built into Claude Code |
 
 ## Nodes and calls
 
@@ -122,11 +122,15 @@ Tried in December 2026, from one address:
 | Lightpanda on Brave | Limited after seven searches |
 | Lightpanda on DuckDuckGo | CAPTCHA |
 | Lightpanda on seven ordinary pages | All read, in 0.7 to 1.7 s |
+| Main text of 78 pages read in earlier chats, against Chromium | Lightpanda 86 % on average, below half on 9 pages; Blood Browser 0.1.12 97 %, below half on 2 |
+| Blood Browser on Yahoo! JAPAN and Bing, without scripts | Results for all six searches |
 
-So both are used, in the order the settings give, until one has a result. Google is left out: its links are encoded and
-cannot be read from the page. A CAPTCHA is never worked around. When nothing was found, the model is told which sources
-failed and why, or it could not tell "nothing there" from "could not look". One result is enough to stop, even a poor one:
-for "tokio select", Bing through SearXNG gave only pages about a Japanese band.
+So Blood Browser reads the pages. With scripts it often loses the results of Bing, whose scripts hide them, so result
+pages are read without. A server for searches and the result pages are used in the order the settings give, until one
+has a result. Google is left out: its links are encoded and cannot be read from the page. A CAPTCHA is never worked
+around. When nothing was found, the model is told which sources failed and why, or it could not tell "nothing there"
+from "could not look". One result is enough to stop, even a poor one: for "tokio select", Bing through SearXNG gave only
+pages about a Japanese band.
 
 Pages that need a login are used in tabs the user shares through the extension. For others, a node starts a browser of its
 own with an empty profile.

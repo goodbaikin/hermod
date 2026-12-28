@@ -8,10 +8,10 @@ use std::{collections::HashMap, process::Stdio, sync::Mutex, time::{Duration, In
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Source {
-    /// SearXNG or RustXNG.
+    /// SearXNG, or a server that answers like it.
     Xng,
-    /// The result pages of Yahoo! JAPAN and Bing, read with Lightpanda.
-    Lightpanda,
+    /// The result pages of Yahoo! JAPAN and Bing, read with Blood Browser.
+    BloodBrowser,
 }
 
 #[derive(Clone, Deserialize)]
@@ -24,7 +24,7 @@ pub struct Search {
     /// Only these engines of it. Its usual ones, if empty.
     pub xng_engines: Vec<String>,
 }
-impl Default for Search { fn default() -> Self { Search { sources: vec![Source::Xng, Source::Lightpanda], xng_url: None, xng_engines: vec![] } } }
+impl Default for Search { fn default() -> Self { Search { sources: vec![Source::Xng, Source::BloodBrowser], xng_url: None, xng_engines: vec![] } } }
 
 #[derive(Debug, PartialEq)]
 pub struct Hit { title: String, url: String, text: String }
@@ -37,10 +37,10 @@ const SHOWN: usize = 20_000;
 
 const PAGES: [(&str, &str); 2] = [("Yahoo! JAPAN", "https://search.yahoo.co.jp/search"), ("Bing", "https://www.bing.com/search")];
 
-pub struct Web { http: reqwest::Client, search: Search, lightpanda: Vec<String>, resting: Mutex<HashMap<&'static str, Instant>> }
+pub struct Web { http: reqwest::Client, search: Search, reader: Vec<String>, resting: Mutex<HashMap<&'static str, Instant>> }
 
 impl Web {
-    pub fn new(http: reqwest::Client, search: Search, lightpanda: Vec<String>) -> Self { Web { http, search, lightpanda, resting: Default::default() } }
+    pub fn new(http: reqwest::Client, search: Search, reader: Vec<String>) -> Self { Web { http, search, reader, resting: Default::default() } }
 
     /// Results, or why there are none: the model must know whether there is nothing or nobody was asked.
     pub async fn search(&self, query: &str) -> Result<String> {
@@ -49,10 +49,10 @@ impl Web {
         for source in &self.search.sources {
             match source {
                 Source::Xng => match self.xng(query).await { Ok(hits) if !hits.is_empty() => return Ok(shown(&hits, "")), Ok(_) => failed.push("xng: no results".into()), Err(e) => failed.push(format!("xng: {e:#}")) },
-                Source::Lightpanda => for (name, base) in PAGES {
+                Source::BloodBrowser => for (name, base) in PAGES {
                     if self.resting.lock().unwrap().get(name).is_some_and(|t| t.elapsed() < REST) { failed.push(format!("{name}: gave nothing lately, so it was not asked")); continue }
                     let page = reqwest::Url::parse_with_params(base, [(if base.contains("yahoo") { "p" } else { "q" }, query)])?;
-                    match self.fetch(page.as_str(), false).await.map(|p| results(&p.text)) {
+                    match self.fetch(page.as_str(), &["--no-js"]).await.map(|p| results(&p.text)) {
                         Ok(hits) if !hits.is_empty() => return Ok(shown(&hits, name)),
                         other => {
                             self.resting.lock().unwrap().insert(name, Instant::now());
@@ -82,22 +82,27 @@ impl Web {
     pub async fn read(&self, url: &str, offset: usize) -> Result<String> {
         let u = reqwest::Url::parse(url).with_context(|| format!("{url} is not a URL"))?;
         ensure!(matches!(u.scheme(), "http" | "https"), "only http and https can be read");
-        let p = self.fetch(u.as_str(), true).await?;
+        let p = self.fetch(u.as_str(), &[]).await?;
         ensure!(p.text.trim().chars().count() >= 80, "the page has no text to read (HTTP {}): {:?}", p.status, p.text.trim());
         Ok(part(&p.text, offset, if p.status >= 400 { format!("[HTTP {}]\n", p.status) } else { String::new() }))
     }
 
-    async fn fetch(&self, url: &str, only_content: bool) -> Result<Page> {
-        let (program, first) = self.lightpanda.split_first().context("lightpanda is empty in hermod.yaml")?;
-        let mut c = tokio::process::Command::new(program);
-        c.args(first).args(["fetch", "--json", "--dump", "markdown", "--strip-mode", "invisible"]);
-        if only_content { c.args(["--strip-mode", "shell"]); }
-        let ran = c.arg(url).stdin(Stdio::null()).stderr(Stdio::piped()).kill_on_drop(true).output();
-        let out = tokio::time::timeout(Duration::from_secs(45), ran).await.context("the page took too long")?.with_context(|| format!("cannot start {program}, which reads pages; see lightpanda in hermod.yaml"))?;
-        let Ok(v) = serde_json::from_slice::<Value>(&out.stdout) else { bail!("lightpanda failed: {}", String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or_default()) };
-        if let Some(e) = v["error"].as_str() { bail!("the page did not load: {e}") }
-        if let Some(b) = v["bot_challenge"].as_str() { bail!("the site wants proof that a person is there ({b})") }
-        Ok(Page { status: v["http_status"].as_u64().unwrap_or(0), text: v["content"].as_str().unwrap_or_default().into() })
+    /// Scripts run, unless `more` says otherwise. Those of Bing hide the results from a browser without a window.
+    async fn fetch(&self, url: &str, more: &[&str]) -> Result<Page> {
+        let (program, first) = self.reader.split_first().context("blood_browser is empty in hermod.yaml")?;
+        let mut tries = 0;
+        loop {
+            // A page that is still loading after the timeout is given as it is then.
+            let ran = tokio::process::Command::new(program).args(first).args(["markdown", "--json", "--no-images", "--timeout", "15000"]).args(more).arg(url)
+                .stdin(Stdio::null()).stderr(Stdio::piped()).kill_on_drop(true).output();
+            let out = tokio::time::timeout(Duration::from_secs(30), ran).await.context("the page took too long")?.with_context(|| format!("cannot start {program}, which reads pages; see blood_browser in hermod.yaml"))?;
+            let Ok(v) = serde_json::from_slice::<Value>(&out.stdout) else { bail!("{program} failed: {}", String::from_utf8_lossy(&out.stderr).lines().last().unwrap_or_default()) };
+            tries += 1;
+            // Without IPv6 it fails now and then, when the IPv4 address of a site comes late (its issue 627).
+            if v["error"]["code"] == "connect_failed" && tries < 3 { continue }
+            if let Some(e) = v["error"]["message"].as_str() { bail!("the page did not load: {e}") }
+            return Ok(Page { status: v["status"].as_u64().unwrap_or(0), text: v["content"].as_str().unwrap_or_default().into() })
+        }
     }
 }
 
@@ -116,11 +121,11 @@ fn shown(hits: &[Hit], from: &str) -> String {
     if from.is_empty() { list } else { format!("{list}[from {from}]") }
 }
 
-/// `[title](url)` at the start of a line, however many brackets the title has.
+/// `[title](url)`, however many brackets either has.
 fn link(line: &str) -> Option<(&str, &str)> {
     let rest = line.strip_prefix('[')?;
     let at = rest.find("](")?;
-    Some((&rest[..at], rest[at + 2..].split_once(')')?.0))
+    Some((&rest[..at], rest[at + 2..].rsplit_once(')')?.0))
 }
 
 /// Bing hides where a link goes.
@@ -132,21 +137,24 @@ fn uncovered(url: &str) -> Option<String> {
     real.starts_with("http").then_some(real)
 }
 
-/// The results on a page of Yahoo! JAPAN or Bing as Markdown: a numbered link or one in a heading, and what is said below.
+/// The results on a page of Yahoo! JAPAN or Bing as Markdown: a link in a heading, and what is said below.
 fn results(page: &str) -> Vec<Hit> {
     let plain = |s: &str| s.replace("**", "").replace('\\', "");
     let mut hits: Vec<Hit> = vec![];
     let mut open = false;
     for line in page.lines().map(str::trim) {
-        let numbered = line.split_once(". ").filter(|(n, _)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())).map(|(_, r)| r.trim());
-        if let Some((title, url)) = numbered.or(line.strip_prefix("## ")).and_then(link) {
+        let numbered = line.split_once(". ").filter(|(n, _)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())).map(|(_, r)| r);
+        if let Some((title, url)) = line.strip_prefix("## ").or(line.strip_prefix("### ")).and_then(link) {
             open = false;
-            let Some(url) = uncovered(url).filter(|u| !u.contains("://search.yahoo.co.jp/") && !hits.iter().any(|h| h.url == *u)) else { continue };
+            let Some(url) = uncovered(url).filter(|u| !u.contains("://search.yahoo.co.jp/") && !u.contains(".yahoo.co.jp/search/") && !hits.iter().any(|h| h.url == *u)) else { continue };
             hits.push(Hit { title: plain(title), url, text: String::new() });
             open = true;
-        } else if line.starts_with(['#', '[']) || line.starts_with("*http") || numbered.is_some() || line.ends_with(". ") {
+        } else if line.starts_with(['#', '[']) || numbered.is_some_and(|r| r.starts_with('[')) {
             open = false;
-        } else if open && !line.is_empty() && line.parse::<u32>().is_err() {
+        } else if open && numbered.is_some() {
+            // Yahoo! JAPAN: the site and the path of the page, before what it says.
+            hits.last_mut().unwrap().text.clear();
+        } else if open && !line.is_empty() {
             let t = plain(line.split("[Read more]").next().unwrap_or_default());
             let last = &mut hits.last_mut().unwrap().text;
             if last.chars().count() < 400 { if !last.is_empty() { last.push(' ') } *last += t.trim(); }
@@ -163,9 +171,10 @@ mod tests {
     #[test]
     fn results_are_read_from_pages_as_they_were_in_december_2026() {
         let yahoo = results(include_str!("../tests/pages/yahoo.md"));
-        assert_eq!(yahoo.len(), 10, "{yahoo:#?}");
+        assert_eq!(yahoo.len(), 9, "{yahoo:#?}");
         assert_eq!((&*yahoo[0].title, &*yahoo[0].url), ("select in tokio - Rust - Docs.rs", "https://docs.rs/tokio/latest/tokio/macro.select.html"));
         assert!(yahoo[0].text.starts_with("The select! macro is a powerful tool") && yahoo.iter().all(|h| !h.text.contains("http")), "{yahoo:#?}");
+        assert!(yahoo.iter().all(|h| !h.url.contains("search.yahoo.co.jp") && !h.text.is_empty()), "{yahoo:#?}");
         let bing = results(include_str!("../tests/pages/bing.md"));
         assert!(bing.len() >= 8, "{bing:#?}");
         assert!(bing.iter().all(|h| h.url.starts_with("http") && !h.url.contains("bing.com") && !h.title.is_empty() && !h.text.contains("Read more")), "{bing:#?}");

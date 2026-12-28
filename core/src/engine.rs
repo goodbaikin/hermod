@@ -111,7 +111,7 @@ const CONTEXT: u64 = 128_000;
 impl Engine {
     pub fn new(store: Store, nodes: Nodes, config: Config) -> Arc<Self> {
         let http = reqwest::Client::new();
-        let web = Web::new(http.clone(), config.search.clone(), config.lightpanda.clone());
+        let web = Web::new(http.clone(), config.search.clone(), config.blood_browser.clone());
         Arc::new(Engine { store, nodes, config, web, answered: Notify::new(), due: Notify::new(), events: broadcast::channel(4096).0, now: Default::default(), http, active: Default::default(), jobs: Default::default(), summaries: Default::default(), contexts: Default::default() })
     }
 
