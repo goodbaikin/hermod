@@ -72,8 +72,8 @@ fn image(p: &Picture) -> Value { json!({"type": "image_url", "image_url": {"url"
 pub async fn models(http: &reqwest::Client, provider: &Provider) -> anyhow::Result<Vec<Value>> {
     let (base_url, key) = match provider {
         Provider::Openai { base_url, key, .. } => (base_url, key),
-        // It has no list, but names that always mean the latest.
-        Provider::ClaudeCode { .. } => return Ok(["opus[1m]", "opus", "sonnet[1m]", "sonnet", "haiku"].iter().map(|m| json!({"id": m, "context": claude::context(m)})).collect()),
+        // It has no list to ask for, so a new version has to be added here.
+        Provider::ClaudeCode { .. } => return Ok(["claude-fable-5-2[1m]", "claude-opus-5-6[1m]", "claude-sonnet-5-6[1m]", "claude-haiku-5-5[1m]"].iter().map(|m| json!({"id": m, "context": claude::context(m)})).collect()),
         Provider::Codex(c) => return codex::models(http, c).await,
     };
     let mut request = http.get(format!("{}/models", base_url.trim_end_matches('/'))).timeout(Duration::from_secs(20));
