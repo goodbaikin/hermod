@@ -102,6 +102,8 @@ pub struct Defaults {
     /// `provider/model`
     pub model: String,
     pub effort: Option<String>,
+    /// Names chats by what they are about. They keep the start of their first message, unless given.
+    pub title_model: Option<String>,
     #[serde(default)]
     pub compression: Compression,
     #[serde(default)]
@@ -206,7 +208,7 @@ impl Config {
             };
             secret(&format!("providers.{name}.key"), key)?;
         }
-        for model in std::iter::once(&c.defaults.model).chain(c.profiles.values().filter_map(|p| p.model.as_ref())).chain(&c.defaults.compression.model).chain(&c.defaults.goals.model).chain(c.digest.as_ref().map(|d| &d.model)) {
+        for model in std::iter::once(&c.defaults.model).chain(c.profiles.values().filter_map(|p| p.model.as_ref())).chain(&c.defaults.compression.model).chain(&c.defaults.goals.model).chain(&c.defaults.title_model).chain(c.digest.as_ref().map(|d| &d.model)) {
             c.provider(model)?;
         }
         ensure!(c.profiles.contains_key("default"), "profiles.default is missing");

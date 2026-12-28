@@ -233,6 +233,45 @@ def goals(s, folder):
     assert 'needs a key' in items(s, id, 'notice')[-1]['text']
 
 
+def titles(s, folder):
+    asked, go = [], threading.Event()
+
+    def namer(h):
+        asked.append(said(h)[0])
+        go.wait(10)
+        return 'Sure: {"title": "Baking bread"}'
+
+    title = lambda id: s.api('GET', f'/api/sessions/{id}')['title']
+    SCRIPTS.update(baker=lambda h: 'Use flour.', namer=namer)
+    # The core dies while the title is made; the next reply is another chance.
+    id = chat(s, 'baker', 'how do I bake?\nI have an oven')
+    until(lambda: asked)
+    assert state(s, id) == 'idle' and title(id) == 'how do I bake?' and 'I have an oven' in asked[0] and 'Use flour.' in asked[0]
+    s.core.kill()
+    s.core.wait()
+    s.start_core()
+    go.set()
+    s.api('POST', f'/api/sessions/{id}/messages', {'text': 'and then?'})
+    until(lambda: title(id) == 'Baking bread')
+    until(lambda: state(s, id) == 'idle')
+    # Once it has one, it is not asked for again.
+    n = len(asked)
+    s.api('POST', f'/api/sessions/{id}/messages', {'text': 'thanks'})
+    until(lambda: len(items(s, id, 'assistant')) == 3 and state(s, id) == 'idle')
+    time.sleep(.3)
+    assert len(asked) == n
+    # What the user calls it meanwhile stays.
+    go.clear()
+    id = chat(s, 'baker', 'how do I bake?')
+    until(lambda: len(asked) > n)
+    s.api('PATCH', f'/api/sessions/{id}', {'title': 'mine'})
+    go.set()
+    time.sleep(.5)
+    assert title(id) == 'mine'
+    SCRIPTS['namer'] = lambda h: '{}'
+    print('titles: made after a reply, again after a crash, and never in place of one from the user')
+
+
 def questions(s, folder):
     SCRIPTS['asker'] = lambda h: f"you said {h[-1]['content']}" if h[-1]['role'] != 'user' or len(h) > 2 else [('clarify', {'question': 'Red or blue?', 'choices': ['red', 'blue']})]
     id = chat(s, 'asker', 'go')
@@ -347,16 +386,17 @@ if __name__ == '__main__':
     threading.Thread(target=chatgpt.serve_forever, daemon=True).start()
     with tempfile.TemporaryDirectory() as d:
         s = Setup(Path(d), Actors, memory={'url': f'http://127.0.0.1:{memory.server_port}'}, digest={'model': 'fake/digester', 'idle_hours': .001},
-                  defaults={'model': 'fake/writer', 'goals': {'model': 'fake/judge'}}, profiles={'default': {'node': 'box', 'memory_bank': 'mine'}})
+                  defaults={'model': 'fake/writer', 'title_model': 'fake/namer', 'goals': {'model': 'fake/judge'}}, profiles={'default': {'node': 'box', 'memory_bank': 'mine'}})
         config = json.loads(s.config.read_text())
         config['providers']['codex'] = {'type': 'codex', 'base_url': f'http://127.0.0.1:{chatgpt.server_port}/codex', 'auth_url': f'http://127.0.0.1:{chatgpt.server_port}'}
         s.config.write_text(json.dumps(config))
         s.log = (Path(d) / 'log-core').open('w')
         SCRIPTS['digester'] = lambda h: '{"facts": []}'
+        SCRIPTS['namer'] = lambda h: '{}'
         try:
             s.start_core()
             s.start_node()
-            for test in (agents, goals, questions, schedules, knowledge, a_chatgpt_plan):
+            for test in (agents, goals, titles, questions, schedules, knowledge, a_chatgpt_plan):
                 test(s, Path(d))
         except BaseException:
             s.log.flush()

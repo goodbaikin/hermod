@@ -29,6 +29,8 @@ providers:                      # the names are yours
 defaults:
   model: "claude/claude-opus-5-6[1m]"        # provider/model
   effort: high                               # low, medium, high, xhigh or max. The model's own way, unless given
+  title_model: openrouter/anthropic/claude-haiku-5.5   # names chats by what they are about. They keep the start of
+                                             # their first message as title, unless given
   compression:
     model: openrouter/anthropic/claude-haiku-5.5   # writes the summaries. The model of the chat, unless given
     threshold: 0.8                           # of what the model can read

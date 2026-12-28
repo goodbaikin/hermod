@@ -63,7 +63,7 @@ the same. `codex.rs` speaks the Responses API. Both keep the reply as the provid
 
 | `core/src` | |
 |---|---|
-| `engine` | The loop, background commands, goals |
+| `engine` | The loop, background commands, goals, titles |
 | `store` | SQLite. All state changes are transactions here |
 | `nodes` | Connections of clients, and calls across them |
 | `tools` | The tools, and how calls become requests to a node |

@@ -57,7 +57,8 @@ A chat is
 ```
 
 `kind` is `chat`, `agent` (with its `parent`), `schedule`, or `command`: a scheduled command, without a model. A chat
-without a title gets one from its first message. `goal` is
+without a title gets one from its first message, and with `title_model` in `hermod.yaml` a better one after a reply, unless
+it was renamed. `goal` is
 `{"text": "…", "state": "active", "rounds": 2, "max_rounds": 20, "reason": "…"}`, and its state `active`, `reached` or
 `paused`. `todo` is what the model keeps with its tool: `[{"content": "…", "status": "in_progress"}]`.
 

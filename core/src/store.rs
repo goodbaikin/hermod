@@ -393,6 +393,12 @@ impl Store {
             params![title, model, node, effort, id])? == 1)).await
     }
 
+    /// A new title in place of `old`. False when somebody has changed it meanwhile.
+    pub async fn retitle(&self, id: &str, old: String, new: String) -> Result<bool> {
+        let id = id.to_string();
+        self.write(move |c| Ok(c.execute("UPDATE sessions SET title = ? WHERE id = ? AND title = ?", params![new, id, old])? == 1)).await
+    }
+
     pub async fn children(&self, id: &str) -> Result<Vec<Session>> {
         let id = id.to_string();
         self.write(move |c| Ok(c.prepare(&format!("{SESSION} WHERE parent = ? ORDER BY created"))?.query_map([id], session)?.collect::<rusqlite::Result<_>>()?)).await
