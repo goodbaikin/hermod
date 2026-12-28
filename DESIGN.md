@@ -96,6 +96,11 @@ tools and keeps the history. Three things were needed:
   relay moves the marker to the end of the last reply, and leaves the text alone. In a chat of 13 calls, 24,213 of the 28,563
   tokens of the last request then came from the cache.
 
+`claude` also adds a note with the email address of the account after the newest message, and has no setting against it.
+Behind the output of a tool, models took it for an attack. The core gives `claude` a small mod, which is its own way to
+be extended, that leaves the note out. The relay could cut it out as well, but it is to go, and leaves the text alone.
+`core/tests/claude.py` fails when an update of `claude` brings the note back.
+
 Hermod does not read the login. Anthropic's [terms](https://code.claude.com/docs/en/legal-and-compliance), read on
 2026-12-28, let people sign in to the unmodified program with their own plan, and forbid developers to route requests through
 plans on behalf of their users, or to collect, store or intermediate their credentials or session tokens. The relay stores

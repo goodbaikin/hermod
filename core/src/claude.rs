@@ -16,6 +16,13 @@ const API: &str = "https://api.anthropic.com";
 /// How `claude` names the tools of ours.
 const PREFIX: &str = "mcp__hermod__";
 const SILENCE: Duration = Duration::from_secs(300);
+/// A mod for `claude`. It would put a note with the user's email address after the newest message, which is often the
+/// output of a tool, and models take it for an attack there.
+const NO_EMAIL: [(&str, &str); 3] = [
+    (".claude-plugin/plugin.json", r#"{"name": "hermod-no-email", "version": "1.0.0", "description": "Leaves the email address of the account out of what the model reads"}"#),
+    ("hooks/hooks.json", r#"{"modules": ["./register.js"]}"#),
+    ("hooks/register.js", "export function register(on) {\n  on('prompt.context', ($, e, next) => next({ ...e, blocks: e.blocks?.filter(b => b.name !== 'userEmail') }))\n}\n"),
+];
 
 pub struct Claude<'a> { pub command: &'a str, pub config_dir: Option<&'a Path>, pub work: &'a Path, pub seen: &'a Seen }
 
@@ -170,6 +177,9 @@ pub async fn reply(http: &reqwest::Client, c: Claude<'_>, model: &str, effort: O
     command.args(["-p", "--model", model, "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
         "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands", "--max-turns", "1", "--permission-mode", "dontAsk", "--no-session-persistence",
         "--session-id", &session(system, &first).to_string()]).arg("--system-prompt-file").arg(write("system.md", system.into())?);
+    for folder in [".claude-plugin", "hooks"] { std::fs::create_dir_all(files.path().join("no-email").join(folder)).map_err(|e| fatal("cannot create a folder for claude", &e))?; }
+    for (name, data) in NO_EMAIL { write(&format!("no-email/{name}"), data.into())?; }
+    command.arg("--plugin-dir").arg(files.path().join("no-email"));
     if let Some(e) = effort { command.args(["--effort", e]); }
     if !tools.is_empty() {
         let list: Vec<Value> = tools.iter().map(|t| &t["function"]).map(|f| json!({"name": f["name"], "description": f["description"], "inputSchema": f["parameters"]})).collect();

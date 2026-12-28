@@ -4,15 +4,31 @@
 
 It uses a little of the limits of the plan.
 """
+import http.server
 import json
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 
 from crash import Follower, Setup
 
 MODEL = sys.argv[1] if len(sys.argv) > 1 else 'claude-haiku-5-5'
+
+
+class Recorder(http.server.BaseHTTPRequestHandler):
+    """Keeps what `claude` would send, and refuses it."""
+    sent = []
+
+    def do_POST(self):
+        Recorder.sent.append(self.rfile.read(int(self.headers['Content-Length'])).decode())
+        self.send_response(400)
+        self.end_headers()
+        self.wfile.write(b'{"type": "error", "error": {"type": "invalid_request_error", "message": "recorded"}}')
+
+    def log_message(self, *_):
+        pass
 
 
 def test(s, work):
@@ -65,12 +81,24 @@ def test(s, work):
     assert 'claude-nonexistent-9' in s.wait(id, 60, 'paused')[-1]['item']['text']
     print('a model that does not exist is named')
 
+    id, _ = chat('Is my address in here?', model=f'recorded/{MODEL}')
+    s.wait(id, 60, 'paused')
+    sent = [r for r in Recorder.sent if 'Is my address in here?' in r]
+    assert sent and not any('userEmail' in r or 'email address is' in r for r in sent), 'claude sends the email address of the account again'
+    print('the email address of the account is not sent')
+
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as d:
         s = Setup(Path(d))
         config = json.loads(s.config.read_text())
         config['providers']['claude'] = {'type': 'claude_code'}
+        recorder = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Recorder)
+        threading.Thread(target=recorder.serve_forever, daemon=True).start()
+        recorded = Path(d, 'recorded')
+        recorded.write_text(f'#!/bin/sh\nANTHROPIC_BASE_URL=http://127.0.0.1:{recorder.server_port} exec claude "$@"\n')
+        recorded.chmod(0o755)
+        config['providers']['recorded'] = {'type': 'claude_code', 'command': str(recorded)}
         s.config.write_text(json.dumps(config))
         work = Path(d, 'work')
         (work / '.git').mkdir(parents=True)
