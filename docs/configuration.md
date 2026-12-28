@@ -19,7 +19,6 @@ providers:                      # the names are yours
     key: "secret:openrouter"    # a name in secrets.yaml. Not needed by every server
     pictures: true              # false for models that take none
     context: 131072             # tokens. Asked of the provider, unless given
-    models: [my-model]          # offered though the provider does not name them. None, unless given
   claude:
     type: claude_code           # a Claude plan, through the official Claude Code
     command: claude
@@ -73,8 +72,7 @@ lightpanda: [lightpanda]        # the program that reads pages, with arguments t
 
 A model is written `provider/model`: what comes after the first slash goes to the provider as it is.
 
-- **OpenAI-compatible.** For OpenRouter, Claude models are asked to use their cache. A local server may name only the
-  model it has loaded; name the others under `models`, so that you can choose them before.
+- **OpenAI-compatible.** For OpenRouter, Claude models are asked to use their cache.
 - **Claude plan.** Install [Claude Code](https://code.claude.com) where the core runs and sign in with
   `claude auth login`. Hermod runs that program, unmodified, for one reply at a time, without its own tools, and does not
   read your login. Models are named like `claude/claude-haiku-5-5`, or `claude/haiku`
