@@ -9,14 +9,17 @@
 </p>
 
 Ask for something, and Hermod does it: runs the commands, edits the files, uses the browser, and tells you when it is
-done. It works on the server in the closet and on the Windows PC next door in the same chat. Close the laptop, restart
-the server, pull the wrong plug: when it is back, the work goes on where it was.
+done. It works on the server in the closet and on the Windows PC next door in the same chat. Close the
+laptop, or restart the core in the middle: the work goes on where it was.
 
 ```text
-You     The nightly backup on the NAS failed. Find out why and fix it, then try the restore on my PC.
-Hermod  [nas] journalctl …   [nas] edits backup.sh   [nas] runs it in the background
-        … 40 minutes later …
-        [pc] unpacks it and compares.  The disk was full; old copies are now deleted after a week. The restore works.
+You     The backup on the NAS failed. Fix it, then try the restore on my PC.
+Hermod  [nas] reads the log: the disk was full
+        [nas] edits backup.sh, so that old copies go after a week
+        [nas] runs the backup in the background
+        ... 40 minutes later ...
+        [pc]  restores it to a test folder and compares
+        Fixed. The backup ran, and the restore matches.
 ```
 
 ## Small on purpose
