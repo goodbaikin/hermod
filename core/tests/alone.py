@@ -184,7 +184,7 @@ def agents(s, folder):
     print(f'agents: two worked beside their boss, one asked and was answered; core killed {kills} times, each command and each message once')
 
     # Stopping one stops those that work for it, and they do not wake it again.
-    SCRIPTS.update(boss=lambda h: 'waiting' if len(h) > 2 else [('agent_spawn', {'task': 'long', 'model': 'fake/worker'})], worker=lambda h: [('terminal', {'command': 'exec sleep 96.5'})])
+    SCRIPTS.update(boss=lambda h: 'waiting' if len(h) > 2 else [('agent_spawn', {'task': 'long', 'model': 'fake/worker', 'tools': ['mcp__hermod__terminal']})], worker=lambda h: [('terminal', {'command': 'exec sleep 96.5'})])
     id = chat(s, 'boss', 'go')
     until(lambda: subprocess.run(['pgrep', '-f', 'sleep 96.5'], capture_output=True).returncode == 0)
     until(lambda: state(s, id) == 'idle')

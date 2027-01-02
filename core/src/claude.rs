@@ -24,6 +24,9 @@ const NO_EMAIL: [(&str, &str); 3] = [
     ("hooks/register.js", "export function register(on) {\n  on('prompt.context', ($, e, next) => next({ ...e, blocks: e.blocks?.filter(b => b.name !== 'userEmail') }))\n}\n"),
 ];
 
+/// Our name of a tool. Claude sees it with the prefix, and drops all or part of that at times.
+pub fn plain(name: &str) -> &str { name.strip_prefix(PREFIX).or(name.strip_prefix("mcp__")).unwrap_or(name) }
+
 pub struct Claude<'a> { pub command: &'a str, pub config_dir: Option<&'a Path>, pub work: &'a Path, pub seen: &'a Seen }
 
 /// What the API said to the one request that was let through.
@@ -260,9 +263,7 @@ pub async fn reply(http: &reqwest::Client, c: Claude<'_>, model: &str, effort: O
         return Err(Failure { too_long, ..Failure::new(if said.is_empty() { "claude ended without an answer".into() } else { format!("claude: {said}") }, retry) });
     }
     let calls: Vec<Call> = content.iter().filter(|b| b["type"] == "tool_use").map(|b| {
-        // It drops all or part of the prefix at times.
-        let name = b["name"].as_str().unwrap_or_default();
-        let name = name.strip_prefix(PREFIX).or(name.strip_prefix("mcp__")).unwrap_or(name);
+        let name = plain(b["name"].as_str().unwrap_or_default());
         Call { id: uuid::Uuid::new_v4().to_string(), model_id: b["id"].as_str().unwrap_or_default().into(), name: name.into(), arguments: b["input"].to_string() }
     }).collect();
     let of = |k: &str| content.iter().filter_map(|b| b[k].as_str()).collect::<Vec<_>>();

@@ -167,7 +167,7 @@ impl Engine {
         let effort = given("effort").or_else(|| s.effort.clone());
         if let Some(e) = &effort { ensure!(crate::config::EFFORTS.contains(&&**e), "effort is one of {}", crate::config::EFFORTS.join(", ")) }
         let node = given("node").unwrap_or_else(|| s.node.clone());
-        let tools: Option<Vec<String>> = match a["tools"].as_array() { Some(t) if !t.is_empty() => Some(t.iter().filter_map(|t| t.as_str().map(String::from)).collect()), _ => s.tools.clone() };
+        let tools: Option<Vec<String>> = match a["tools"].as_array() { Some(t) if !t.is_empty() => Some(crate::tools::only(t)?), _ => s.tools.clone() };
         let mut workdir = given("workdir").unwrap_or_else(|| s.workdir.clone());
         let mut branch = String::new();
         if a["worktree"] == true {

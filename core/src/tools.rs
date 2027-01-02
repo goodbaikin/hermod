@@ -1,7 +1,7 @@
 //! What the model can call, and how each call reaches a node.
 use crate::nodes::{Output, pb::{Browser, Changed, Click, Desktop, Done, Empty, Exec, Found, Patch, ReadFile, RunRequest, Screen, Scroll, Search, Seen, Status, Tab, Type, Window, WriteFile, browser::Action, desktop::Action as Do, done::Result as Outcome, run_request::Op}};
 use crate::{config::Config, store::{Kind, Session}};
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
 const TIMEOUT_S: u64 = 600;
@@ -21,6 +21,16 @@ pub fn definitions(s: &Session, c: &Config) -> Vec<Value> {
             "agent_send" => s.parent.is_some() || s.depth < c.defaults.subagents.max_depth,
             _ => true,
         }) && s.tools.as_ref().is_none_or(|t| t.iter().any(|t| t == name))
+    }).collect()
+}
+
+/// The tools an agent is limited to, by our names. A wrong name would leave it without the tool, and nobody told.
+pub fn only(names: &[Value]) -> Result<Vec<String>> {
+    let all = all();
+    names.iter().map(|n| {
+        let name = crate::claude::plain(n.as_str().context("tools is a list of names")?);
+        ensure!(all.iter().any(|t| t["function"]["name"] == name), "there is no tool {name}");
+        Ok(name.into())
     }).collect()
 }
 
@@ -283,6 +293,12 @@ mod tests {
     fn relative_paths_start_at_the_working_folder() {
         let path = |p: &str, w: &str| match request("c", "read_file", &json!({"path": p}).to_string(), w).unwrap().op { Some(Op::ReadFile(r)) => r.path, _ => panic!() };
         assert_eq!([path("a/b", "~/w/"), path("a", ""), path("/a", "/w"), path("~/a", "/w"), path(r"C:\a", r"D:\w")], ["~/w/a/b", "a", "/a", "~/a", r"C:\a"]);
+    }
+
+    #[test]
+    fn an_agent_is_limited_to_tools_that_exist() {
+        assert_eq!(only(&[json!("mcp__hermod__terminal"), json!("read_file")]).unwrap(), ["terminal", "read_file"]);
+        assert!(only(&[json!("terminal"), json!("Bash")]).unwrap_err().to_string().contains("Bash"));
     }
 
     #[test]
